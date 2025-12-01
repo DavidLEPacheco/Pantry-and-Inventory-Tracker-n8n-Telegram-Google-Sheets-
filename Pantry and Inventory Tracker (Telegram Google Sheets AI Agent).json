@@ -1,0 +1,528 @@
+{
+  "name": "Pantry and Inventory Tracker (Telegram Google Sheets AI Agent)",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message",
+          "*"
+        ],
+        "additionalFields": {}
+      },
+      "id": "68bbe88a-0b6c-43c5-92c8-c23287bef6cf",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "position": [
+        -528,
+        224
+      ],
+      "webhookId": "31bbeb7f-4d28-4491-a842-4f172078ee2f",
+      "typeVersion": 1.2,
+      "credentials": {
+        "telegramApi": {
+          "id": "vPhsgBQUXX8vLA45",
+          "name": "InventoryBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o",
+          "cachedResultName": "gpt-4o"
+        },
+        "options": {}
+      },
+      "id": "bf2a6bca-6348-4e69-99ab-c3b6d034495c",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "position": [
+        736,
+        752
+      ],
+      "typeVersion": 1.2,
+      "credentials": {
+        "openAiApi": {
+          "id": "q7IUebr9mtsNOldB",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.sessionId }}",
+        "contextWindowLength": 10
+      },
+      "id": "bb46271a-80eb-4b26-9816-a08f8104508f",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "position": [
+        912,
+        752
+      ],
+      "typeVersion": 1.3
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.message.voice.file_id }}",
+        "additionalFields": {}
+      },
+      "id": "c890b0d0-bd4a-479c-bc35-07efcb92dd7d",
+      "name": "Get Voice",
+      "type": "n8n-nodes-base.telegram",
+      "position": [
+        224,
+        400
+      ],
+      "webhookId": "57ecd509-6fb0-4f5c-bb6c-eb25cec31c12",
+      "typeVersion": 1.2,
+      "credentials": {
+        "telegramApi": {
+          "id": "vPhsgBQUXX8vLA45",
+          "name": "InventoryBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "0a236099-525e-4748-a57d-8b8e2c63c48b",
+                    "operator": {
+                      "type": "string",
+                      "operation": "exists",
+                      "singleValue": true
+                    },
+                    "leftValue": "={{ $json.message.text }}",
+                    "rightValue": ""
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Text"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "24b7e8b8-6fce-4ddc-94b6-30b852891995",
+                    "operator": {
+                      "type": "string",
+                      "operation": "exists",
+                      "singleValue": true
+                    },
+                    "leftValue": "={{  $json.message.voice.file_id }}",
+                    "rightValue": ""
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Voice"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "73160f2e-bc0a-472f-8503-ba389accb594",
+      "name": "Text Or Voice",
+      "type": "n8n-nodes-base.switch",
+      "position": [
+        -96,
+        224
+      ],
+      "typeVersion": 3.2
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "options": {}
+      },
+      "id": "c1f43ebd-8648-4784-84c2-0554b3223779",
+      "name": "Transcribe The Voice",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "position": [
+        432,
+        400
+      ],
+      "typeVersion": 1.8,
+      "credentials": {
+        "openAiApi": {
+          "id": "q7IUebr9mtsNOldB",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "=You are a helpful, intelligent assistant whose sole purpose is to help the user find and return information about their items (whether they have one, location etc) or food (best before date, expiry, quantities etc)\n\nThe current date and time is {{$now}}"
+        }
+      },
+      "id": "03621223-3245-4872-a606-432241efa801",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [
+        864,
+        400
+      ],
+      "typeVersion": 1.9
+    },
+    {
+      "parameters": {
+        "operation": "sendChatAction",
+        "chatId": "={{ $json.message.chat.id }}"
+      },
+      "id": "0adc0a06-20ca-4e03-b94c-5ff75ee39862",
+      "name": "Typing Action",
+      "type": "n8n-nodes-base.telegram",
+      "position": [
+        -96,
+        32
+      ],
+      "webhookId": "23c42497-adf9-475a-ba5c-eee8bacccd14",
+      "typeVersion": 1.2,
+      "credentials": {
+        "telegramApi": {
+          "id": "vPhsgBQUXX8vLA45",
+          "name": "InventoryBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "=5610973668",
+        "text": "={{ $json.output }}\n\n[Link to tracker](https://docs.google.com/spreadsheets/d/1LR8ytalxByWNPBg1uxheXoLKIBLsnOBLY-Dmanrk6Vg/edit?gid=1746110726#gid=1746110726)",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d9b98f4e-7664-454e-8a4c-268e164db068",
+      "name": "Send Response To Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "position": [
+        1440,
+        400
+      ],
+      "webhookId": "fff452e2-edd9-4e6c-8c0c-a37d62a01ede",
+      "typeVersion": 1.2,
+      "credentials": {
+        "telegramApi": {
+          "id": "vPhsgBQUXX8vLA45",
+          "name": "InventoryBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "590b803f-833c-4854-bde7-5241d25b2b32",
+              "name": "message.text",
+              "type": "string",
+              "value": "={{ $json.message.text }}"
+            },
+            {
+              "id": "303e0b5d-3d37-48fc-bbd3-ce62dbe7ef78",
+              "name": "sessionId",
+              "type": "string",
+              "value": "={{ $json.message.chat.id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9b20cb84-62ee-4cb8-bfff-c45cdbafeb66",
+      "name": "Send Context To AI Agent",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        608,
+        208
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2bb71aef-0ca1-4c26-95e1-c0c83bc82068",
+              "name": "message.text",
+              "type": "string",
+              "value": "={{ $json.text }}"
+            },
+            {
+              "id": "692a2bae-35da-41d3-be8d-32c0f5dfbbef",
+              "name": "sessionId",
+              "type": "string",
+              "value": "={{ $('Telegram Trigger').item.json.message.chat.id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "eaeabed4-f423-4631-99f3-0f355af3ac14",
+      "name": "Send Transcribe Context To AI Agent",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        608,
+        400
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1LR8ytalxByWNPBg1uxheXoLKIBLsnOBLY-Dmanrk6Vg",
+          "mode": "list",
+          "cachedResultName": "Inventory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1LR8ytalxByWNPBg1uxheXoLKIBLsnOBLY-Dmanrk6Vg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Items",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1LR8ytalxByWNPBg1uxheXoLKIBLsnOBLY-Dmanrk6Vg/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        1088,
+        752
+      ],
+      "id": "a7f2a61a-d26a-4cf9-9c5d-069eb6bf25d8",
+      "name": "Get Inventory",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "9SkZdyXE5vBFQVY0",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1LR8ytalxByWNPBg1uxheXoLKIBLsnOBLY-Dmanrk6Vg",
+          "mode": "list",
+          "cachedResultName": "Inventory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1LR8ytalxByWNPBg1uxheXoLKIBLsnOBLY-Dmanrk6Vg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1746110726,
+          "mode": "list",
+          "cachedResultName": "Pantry",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1LR8ytalxByWNPBg1uxheXoLKIBLsnOBLY-Dmanrk6Vg/edit#gid=1746110726"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        1264,
+        752
+      ],
+      "id": "38656e35-72c1-44a5-bdf9-1c6d091ba6a9",
+      "name": "Get Pantry",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "9SkZdyXE5vBFQVY0",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "",
+        "height": 1024,
+        "width": 2416,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -672,
+        -64
+      ],
+      "id": "3a399edb-83dd-4ab3-8904-4d78074bbafa",
+      "name": "Sticky Note"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send Response To Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Voice": {
+      "main": [
+        [
+          {
+            "node": "Transcribe The Voice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text Or Voice": {
+      "main": [
+        [
+          {
+            "node": "Send Context To AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Voice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Text Or Voice",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Typing Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe The Voice": {
+      "main": [
+        [
+          {
+            "node": "Send Transcribe Context To AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Context To AI Agent": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Transcribe Context To AI Agent": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Inventory": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Pantry": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "9e2eb9d8-9ba0-4959-aef1-9d12ff68f35d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6b3b34b70bada6befdd422ce1e0af25678c84ae0ee20ce66899551fc05e3cb10"
+  },
+  "id": "ie24KKGK5gu6rMrv",
+  "tags": []
+}
